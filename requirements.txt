@@ -1,17 +1,10 @@
-opencv_python==4.4.0.46
-albumentations==0.5.1 --no-binary=imgaug,albumentations
-ray>=1.0.1
-einops==0.3.0
-kornia==0.4.1
-loguru==0.5.3
-yacs>=0.1.8
-tqdm
-autopep8
-pylint
-ipython
-jupyterlab
-matplotlib
-h5py==3.1.0
-pytorch-lightning==1.3.5
-torchmetrics==0.6.0  # version problem: https://github.com/NVIDIA/DeepLearningExamples/issues/1113#issuecomment-1102969461
-joblib>=1.0.1
+torch>=2.0.0
+torchvision>=0.15.0
+Pillow>=8.0.0
+opencv-python>=4.5.0
+numpy>=1.21.0
+scikit-learn>=1.0.0
+tqdm>=4.60.0
+wandb>=0.12.0
+matplotlib>=3.5.0
+seaborn>=0.11.0

@@ -1,245 +1,324 @@
-# LoFTR: Detector-Free Local Feature Matching with Transformers
-### [Project Page](https://zju3dv.github.io/loftr) | [Paper](https://arxiv.org/pdf/2104.00680.pdf)
-<br/>
+# Ad Banner Detection Neural Network
 
-> LoFTR: Detector-Free Local Feature Matching with Transformers  
-> [Jiaming Sun](https://jiamingsun.ml)<sup>\*</sup>, [Zehong Shen](https://zehongs.github.io/)<sup>\*</sup>, [Yu'ang Wang](https://github.com/angshine)<sup>\*</sup>, [Hujun Bao](http://www.cad.zju.edu.cn/home/bao/), [Xiaowei Zhou](http://www.cad.zju.edu.cn/home/xzhou/)  
-> CVPR 2021
+A PyTorch-based neural network that detects ad banners in video frames by comparing them with template images. The model outputs both a detection confidence score and a bounding box for the detected banner.
 
-![demo_vid](assets/loftr-github-demo.gif)
+## Features
 
-## TODO List and ETA
-- [x] Inference code and pretrained models (DS and OT) (2021-4-7)
-- [x] Code for reproducing the test-set results (2021-4-7)
-- [x] Webcam demo to reproduce the result shown in the GIF above (2021-4-13)
-- [x] Training code and training data preparation (expected 2021-6-10)
+- **Dual Input Architecture**: Takes both ad banner template and video frame as inputs
+- **Detection + Localization**: Outputs detection confidence and bounding box coordinates
+- **ResNet50 Backbone**: Uses pretrained ResNet50 for robust feature extraction
+- **Cross-Attention Mechanism**: Enables effective template-frame matching
+- **Comprehensive Training Pipeline**: Includes data loading, augmentation, and evaluation
+- **Flexible Inference**: Supports single images, batches, and video processing
+- **Synthetic Data Generation**: Built-in capability to generate training data
 
-Discussions about the paper are welcomed in the [discussion panel](https://github.com/zju3dv/LoFTR/discussions).
+## Architecture
 
-:thinking: **FAQ**
+The model consists of three main components:
 
-1. Undistorted images from D2Net are not available anymore.  
-   For a temporal alternative, please use the undistorted images provided by the MegaDepth_v1 (should be downloaded along with the required depth files). We numerically compared these images and only found very subtle difference.
-
-:triangular_flag_on_post: **Updates**
-- Check out [QuadTreeAttention](https://github.com/Tangshitao/QuadTreeAttention), a new attention machanism that improves the efficiency and performance of LoFTR with less demanding GPU requirements for training.
-- :white_check_mark: Integrated to [Huggingface Spaces](https://huggingface.co/spaces) with [Gradio](https://github.com/gradio-app/gradio). See [Gradio Web Demo](https://huggingface.co/spaces/akhaliq/Kornia-LoFTR)
-## Colab demo
-Want to run LoFTR with custom image pairs without configuring your own GPU environment? Try the Colab demo:
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1BgNIOjFHauFoNB95LGesHBIjioX74USW?usp=sharing)
-
-## Using from kornia
-
-LoFTR is integrated into [kornia](https://github.com/kornia/kornia) library since version 0.5.11.
+1. **Feature Extractor**: Shared ResNet50 backbone for both template and frame images
+2. **Similarity Network**: Cross-attention mechanism to compute template-frame similarity
+3. **Bounding Box Regressor**: Predicts normalized bounding box coordinates
 
 ```
-pip install kornia
+Template Image ─┐
+               ├─► Feature Extractor ─► Similarity Net ─► Detection Score
+Frame Image ────┤                    └─► Bbox Regressor ─► Bounding Box
+               └─► Feature Extractor ────┘
 ```
-
-Then you can import it as 
-```python3
-from kornia.feature import LoFTR
-```
-
-See tutorial on using LoFTR from kornia [here](https://kornia-tutorials.readthedocs.io/en/latest/image_matching.html).
-
 
 ## Installation
-```shell
-# For full pytorch-lightning trainer features (recommended)
-conda env create -f environment.yaml
-conda activate loftr
 
-# For the LoFTR matcher only
-pip install torch einops yacs kornia
-```
+1. Clone the repository:
 
-We provide the [download link](https://drive.google.com/drive/folders/1DOcOPZb3-5cWxLqn256AhwUVjBPifhuf?usp=sharing) to 
-  - the scannet-1500-testset (~1GB).
-  - the megadepth-1500-testset (~600MB).
-  - 4 pretrained models of indoor-ds, indoor-ot, outdoor-ds and outdoor-ot (each ~45MB).
-
-By now, the environment is all set and the LoFTR-DS model is ready to go! 
-If you want to run LoFTR-OT, some extra steps are needed:
-
-<details>
-  <summary>[Requirements for LoFTR-OT]</summary>
-
-  We use the code from [SuperGluePretrainedNetwork](https://github.com/magicleap/SuperGluePretrainedNetwork) for optimal transport. However, we can't provide the code directly due its strict LICENSE requirements. We recommend downloading it with the following command instead. 
-
-  ```shell
-  cd src/loftr/utils  
-  wget https://raw.githubusercontent.com/magicleap/SuperGluePretrainedNetwork/master/models/superglue.py 
-  ```
-</details>
-
-
-## Run LoFTR demos
-
-### Match image pairs with LoFTR
-
-<details>
-  <summary>[code snippets]</summary>
-
-  ```python
-  from src.loftr import LoFTR, default_cfg
-
-  # Initialize LoFTR
-  matcher = LoFTR(config=default_cfg)
-  matcher.load_state_dict(torch.load("weights/indoor_ds.ckpt")['state_dict'])
-  matcher = matcher.eval().cuda()
-
-  # Inference
-  with torch.no_grad():
-      matcher(batch)    # batch = {'image0': img0, 'image1': img1}
-      mkpts0 = batch['mkpts0_f'].cpu().numpy()
-      mkpts1 = batch['mkpts1_f'].cpu().numpy()
-  ```
-
-</details>
-
-An example is given in `notebooks/demo_single_pair.ipynb`.
-
-### Online demo
-Run the online demo with a webcam or video to reproduce the result shown in the GIF above.
 ```bash
-cd demo
-./run_demo.sh
-```
-<details>
-  <summary>[run_demo.sh]</summary>
-
-  ```bash
-  #!/bin/bash
-  set -e
-  # set -x
-
-  if [ ! -f utils.py ]; then
-      echo "Downloading utils.py from the SuperGlue repo."
-      echo "We cannot provide this file directly due to its strict licence."
-      wget https://raw.githubusercontent.com/magicleap/SuperGluePretrainedNetwork/master/models/utils.py
-  fi
-
-  # Use webcam 0 as input source. 
-  input=0
-  # or use a pre-recorded video given the path.
-  # input=/home/sunjiaming/Downloads/scannet_test/$scene_name.mp4
-
-  # Toggle indoor/outdoor model here.
-  model_ckpt=../weights/indoor_ds.ckpt
-  # model_ckpt=../weights/outdoor_ds.ckpt
-
-  # Optionally assign the GPU ID.
-  # export CUDA_VISIBLE_DEVICES=0
-
-  echo "Running LoFTR demo.."
-  eval "$(conda shell.bash hook)"
-  conda activate loftr
-  python demo_loftr.py --weight $model_ckpt --input $input
-  # To save the input video and output match visualizations.
-  # python demo_loftr.py --weight $model_ckpt --input $input --save_video --save_input
-
-  # Running on remote GPU servers with no GUI.
-  # Save images first.
-  # python demo_loftr.py --weight $model_ckpt --input $input --no_display --output_dir="./demo_images/"
-  # Then convert them to a video.
-  # ffmpeg -framerate 15 -pattern_type glob -i '*.png' -c:v libx264 -r 30 -pix_fmt yuv420p out.mp4
-
-  ```
-</details>
-
-### Reproduce the testing results with pytorch-lightning
-You need to setup the testing subsets of ScanNet and MegaDepth first. We create symlinks from the previously downloaded datasets to `data/{{dataset}}/test`.
-
-```shell
-# set up symlinks
-ln -s /path/to/scannet-1500-testset/* /path/to/LoFTR/data/scannet/test
-ln -s /path/to/megadepth-1500-testset/* /path/to/LoFTR/data/megadepth/test
+git clone <repository-url>
+cd LoFTR
 ```
 
-```shell
-conda activate loftr
-# with shell script
-bash ./scripts/reproduce_test/indoor_ds.sh
+2. Install dependencies:
 
-# or
-python test.py configs/data/scannet_test_1500.py configs/loftr/loftr_ds.py --ckpt_path weights/indoor_ds.ckpt --profiler_name inference --gpus=1 --accelerator="ddp"
+```bash
+pip install -r requirements.txt
 ```
 
-For visualizing the results, please refer to `notebooks/visualize_dump_results.ipynb`.
+## Data Preparation
 
-<br/>
+### Option 1: Manual Dataset
 
+Create your dataset with the following structure:
 
-<!-- ### Image pair info for training on ScanNet
-You can download the data at [here](https://drive.google.com/file/d/1fC2BezUSsSQy7_H65A0ZfrYK0RB3TXXj/view?usp=sharing).
-
-<details>
-  <summary>[data format]</summary>
-
-```python
-In [14]: npz_path = './cfg_1513_-1_0.2_0.8_0.15/scene_data/train/scene0000_01.npz'
-
-In [15]: data = np.load(npz_path)
-
-In [16]: data['name']
-Out[16]:
-array([[   0,    1,  276,  567],
-       [   0,    1, 1147, 1170],
-       [   0,    1,  541, 5757],
-       ...,
-       [   0,    1, 5366, 5393],
-       [   0,    1, 2607, 5278],
-       [   0,    1,  736, 5844]], dtype=uint16)
-
-In [17]: data['score']
-Out[17]: array([0.2903, 0.7715, 0.5986, ..., 0.7227, 0.5527, 0.4148], dtype=float16)
-
-In [18]: len(data['name'])
-Out[18]: 1684276
-
-In [19]: len(data['score'])
-Out[19]: 1684276
 ```
-`data['name']` is the image pair info, organized as [`scene_id`, `seq_id`, `image0_id`, `image1_id`].
+data/
+├── train/
+│   ├── annotations.json
+│   ├── templates/
+│   │   ├── template_001.jpg
+│   │   └── template_002.jpg
+│   └── frames/
+│       ├── frame_001.jpg
+│       └── frame_002.jpg
+└── val/
+    ├── annotations.json
+    ├── templates/
+    └── frames/
+```
 
-`data['score']` is the overlapping score defined in [SuperGlue](https://arxiv.org/pdf/1911.11763) (Page 12).
-</details> -->
+The `annotations.json` file should contain:
 
-
-## Training
-See [Training LoFTR](./docs/TRAINING.md) for more details.
-
-## Citation
-
-If you find this code useful for your research, please use the following BibTeX entry.
-
-```bibtex
-@article{sun2021loftr,
-  title={{LoFTR}: Detector-Free Local Feature Matching with Transformers},
-  author={Sun, Jiaming and Shen, Zehong and Wang, Yuang and Bao, Hujun and Zhou, Xiaowei},
-  journal={{CVPR}},
-  year={2021}
+```json
+{
+  "annotations": [
+    {
+      "template_id": "template_001.jpg",
+      "frame_id": "frame_001.jpg",
+      "label": 1,
+      "bbox": [0.1, 0.2, 0.3, 0.4]
+    }
+  ]
 }
 ```
 
-## Copyright
-This work is affiliated with ZJU-SenseTime Joint Lab of 3D Vision, and its intellectual property belongs to SenseTime Group Ltd.
+Where:
+
+- `label`: 1 if banner is present, 0 if not
+- `bbox`: [x, y, width, height] in normalized coordinates [0, 1]
+
+### Option 2: Synthetic Data Generation
+
+Use the built-in synthetic data generator:
+
+```python
+from utils.dataset import SyntheticAdBannerDataset
+
+dataset = SyntheticAdBannerDataset(
+    templates_dir="path/to/banner/templates",
+    backgrounds_dir="path/to/background/images",
+    samples_per_epoch=1000,
+    positive_ratio=0.7
+)
+```
+
+## Training
+
+1. Prepare your configuration file (see `configs/train_config.json`)
+
+2. Run training:
+
+```bash
+python scripts/train.py --config configs/train_config.json
+```
+
+3. Resume from checkpoint (optional):
+
+```bash
+python scripts/train.py --config configs/train_config.json --resume checkpoints/latest.pth
+```
+
+### Configuration Options
+
+Key configuration parameters:
+
+- `image_size`: Input image size (default: 224)
+- `batch_size`: Training batch size
+- `learning_rate`: Learning rate for optimizer
+- `epochs`: Number of training epochs
+- `detection_weight`: Weight for classification loss
+- `bbox_weight`: Weight for bounding box regression loss
+
+## Inference
+
+### Single Image Detection
+
+```bash
+python scripts/inference.py \
+    --model checkpoints/best.pth \
+    --template path/to/banner/template.jpg \
+    --input path/to/video/frame.jpg \
+    --output results/ \
+    --threshold 0.5 \
+    --visualize
+```
+
+### Video Processing
+
+```bash
+python scripts/inference.py \
+    --model checkpoints/best.pth \
+    --template path/to/banner/template.jpg \
+    --input path/to/video.mp4 \
+    --output results/ \
+    --threshold 0.5 \
+    --frame-interval 30 \
+    --visualize
+```
+
+### Python API
+
+```python
+from scripts.inference import AdBannerInference
+
+# Initialize detector
+detector = AdBannerInference("checkpoints/best.pth")
+
+# Detect in single frame
+result = detector.detect_single(
+    template_path="template.jpg",
+    frame_path="frame.jpg",
+    threshold=0.5
+)
+
+print(f"Detected: {result['detected']}")
+print(f"Score: {result['detection_score']:.3f}")
+print(f"Bbox: {result['bbox_pixels']}")
+```
+
+## Model Architecture Details
+
+### Feature Extractor
+
+- Based on ResNet50 pretrained on ImageNet
+- Removes final classification layers
+- Outputs feature maps of shape [B, 2048, 7, 7]
+
+### Similarity Network
+
+- Projects template and frame features to 256-dimensional space
+- Uses multi-head attention for cross-modal matching
+- Outputs detection confidence score
+
+### Bounding Box Regressor
+
+- Concatenates template and frame features
+- Uses fully connected layers to predict normalized bbox coordinates
+- Outputs [x, y, width, height] in range [0, 1]
+
+### Loss Function
+
+- **Classification Loss**: Binary cross-entropy with logits
+- **Regression Loss**: Smooth L1 loss for bounding box coordinates
+- **IoU Loss**: Intersection over Union loss for better localization
+
+## Evaluation Metrics
+
+The model is evaluated using:
+
+- **Detection Metrics**: Accuracy, Precision, Recall, F1-Score, AUC
+- **Localization Metrics**: Mean IoU, Accuracy at IoU thresholds (0.5, 0.7, 0.9)
+
+## Tips for Best Results
+
+### Data Collection
+
+- Use diverse template images with different angles and lighting
+- Include challenging negative samples
+- Ensure balanced dataset (50-70% positive samples)
+
+### Training
+
+- Start with pretrained weights
+- Use data augmentation (color jitter, rotation, scaling)
+- Monitor both detection and localization metrics
+- Use learning rate scheduling
+
+### Inference
+
+- Tune detection threshold based on validation data
+- Consider ensemble methods for critical applications
+- Post-process results with non-maximum suppression if needed
+
+## File Structure
 
 ```
-Copyright SenseTime. All Rights Reserved.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+LoFTR/
+├── models/
+│   └── ad_banner_detector.py    # Main model architecture
+├── utils/
+│   ├── dataset.py               # Data loading and augmentation
+│   ├── losses.py                # Loss functions
+│   └── metrics.py               # Evaluation metrics
+├── scripts/
+│   ├── train.py                 # Training script
+│   └── inference.py             # Inference script
+├── configs/
+│   └── train_config.json        # Training configuration
+├── requirements.txt             # Dependencies
+└── README.md                    # This file
 ```
 
+## Common Issues and Solutions
 
+### Low Detection Accuracy
+
+- Check data quality and annotations
+- Increase training epochs or adjust learning rate
+- Try different loss weights
+- Add more data augmentation
+
+### Poor Localization (Low IoU)
+
+- Increase bbox_weight in loss function
+- Use more precise annotations
+- Consider using Focal Loss for hard examples
+
+### Training Instability
+
+- Reduce learning rate
+- Add gradient clipping
+- Check for corrupted data samples
+
+## Advanced Usage
+
+### Custom Loss Functions
+
+You can implement custom loss functions in `utils/losses.py`:
+
+```python
+class CustomLoss(nn.Module):
+    def __init__(self):
+        super().__init__()
+        # Your custom loss implementation
+
+    def forward(self, pred_scores, pred_boxes, gt_labels, gt_boxes):
+        # Compute your custom loss
+        return loss
+```
+
+### Custom Metrics
+
+Add custom evaluation metrics in `utils/metrics.py`:
+
+```python
+def custom_metric(pred_scores, pred_boxes, gt_labels, gt_boxes):
+    # Your custom metric implementation
+    return metric_value
+```
+
+## Citation
+
+If you use this code in your research, please cite:
+
+```bibtex
+@misc{ad_banner_detection,
+  title={Ad Banner Detection Neural Network},
+  author={Your Name},
+  year={2024},
+  url={https://github.com/your-repo}
+}
+```
+
+## License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests if applicable
+5. Submit a pull request
+
+## Support
+
+For questions and support, please open an issue on GitHub or contact [your-email@domain.com].

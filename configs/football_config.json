@@ -1,0 +1,34 @@
+{
+  "project_name": "football_ad_detection",
+  "device": "cpu",
+  "pretrained": true,
+
+  "data": {
+    "train_data_dir": "football_training_data/train",
+    "val_data_dir": "football_training_data/val",
+    "image_size": 224,
+    "num_workers": 0
+  },
+
+  "training": {
+    "epochs": 50,
+    "batch_size": 8,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "save_freq": 5
+  },
+
+  "loss": {
+    "detection_weight": 1.0,
+    "bbox_weight": 1.0
+  },
+
+  "paths": {
+    "checkpoint_dir": "football_checkpoints"
+  },
+
+  "logging": {
+    "use_wandb": false,
+    "log_freq": 10
+  }
+}
